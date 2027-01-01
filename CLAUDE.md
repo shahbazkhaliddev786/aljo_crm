@@ -19,6 +19,8 @@ One repo: `backend/` (FastAPI) and `frontend/` (Next.js). Setup and check comman
 
 - **Routers** receive the request body, pass it to a service and return the response. No business logic or database queries.
 - **Services** hold all business logic and decide when to commit. They raise errors from `app/core/exceptions.py`, never `HTTPException`.
+- **Auth** uses opaque session tokens in an HttpOnly cookie, not JWTs. Store only token hashes. Protect an endpoint by depending on `CurrentUserDep`, or on a service that does.
+- **User data** has an `owner_id`. Its service takes the owner when it is created and filters every query by it. Another user's data is reported as not found.
 - **Models** are SQLAlchemy tables. Import each one in `app/models/__init__.py` so Alembic detects it.
 - **Schemas** are the Pydantic request and response types. Keep them separate from models.
 - **Tasks** are thin, like routers: open a session, call a service, return.

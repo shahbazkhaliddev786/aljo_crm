@@ -21,7 +21,7 @@
 Aljo CRM is an open-source customer relationship management platform designed around AI from the start, rather than having it added on later. It pairs an API-first Python backend with a modern React frontend.
 
 > [!NOTE]
-> Aljo CRM is in early development. The foundation runs end to end, with contacts as the first feature. AI features are next on the roadmap and not built yet.
+> Aljo CRM is in early development. The foundation runs end to end, with accounts and contacts as the first features. AI features are next on the roadmap and not built yet.
 
 ## Architecture
 
@@ -36,6 +36,7 @@ flowchart LR
 
 - **Routers** receive the request, pass it to a service and return the response.
 - **Services** hold all business logic and know nothing about HTTP. Their errors are turned into responses in one place.
+- **Authentication** uses opaque session tokens in an HttpOnly cookie. PostgreSQL stores only their hashes, and signing out revokes a session immediately.
 - **The API client** is generated from the backend's OpenAPI schema, so the frontend and backend types stay in sync.
 - **Long-running work** goes to Celery workers through Redis, which keeps API responses fast.
 - **Frontend state** is split by purpose: TanStack Query for server data, Zustand for UI state.
@@ -72,6 +73,7 @@ docker compose up -d postgres redis
 Run the API from `backend/`:
 
 ```bash
+cp .env.example .env
 uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
@@ -135,7 +137,8 @@ frontend/
 - [x] Frontend foundation: Next.js, shadcn/ui and Tailwind CSS
 - [x] Contacts: create and list
 - [ ] Contacts: edit and delete in the UI
-- [ ] Authentication
+- [x] Accounts: register, sign in and sign out
+- [ ] Accounts: login rate limiting, password reset and email verification
 - [ ] More CRM features
 - [ ] AI features
 

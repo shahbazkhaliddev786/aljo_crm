@@ -16,6 +16,10 @@ class ServiceError(Exception):
         self.message = message
 
 
+class AuthenticationError(ServiceError):
+    """The user isn't signed in, or their credentials are wrong."""
+
+
 class NotFoundError(ServiceError):
     """The requested resource doesn't exist."""
 
@@ -25,6 +29,10 @@ class ConflictError(ServiceError):
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AuthenticationError)
+    def handle_unauthenticated(_: Request, exc: AuthenticationError) -> JSONResponse:
+        return JSONResponse({"detail": exc.message}, status.HTTP_401_UNAUTHORIZED)
+
     @app.exception_handler(NotFoundError)
     def handle_not_found(_: Request, exc: NotFoundError) -> JSONResponse:
         return JSONResponse({"detail": exc.message}, status.HTTP_404_NOT_FOUND)

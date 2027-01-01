@@ -13,6 +13,15 @@ from app.core.database import get_session
 from app.main import app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+PASSWORD = "correct horse battery"
+
+
+def register(client: TestClient, email: str) -> None:
+    """Create an account. The client is then signed in as that user."""
+    response = client.post(
+        "/api/v1/auth/register", json={"name": "Test User", "email": email, "password": PASSWORD}
+    )
+    assert response.status_code == 201, response.text
 
 
 @pytest.fixture(scope="session")
@@ -52,6 +61,14 @@ def session(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = lambda: session
-    with TestClient(app) as client:
+    # HTTPS, because the session cookie is only sent over secure connections.
+    with TestClient(app, base_url="https://testserver") as client:
         yield client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def user_client(client: TestClient) -> TestClient:
+    """A client that is signed in."""
+    register(client, "owner@example.com")
+    return client

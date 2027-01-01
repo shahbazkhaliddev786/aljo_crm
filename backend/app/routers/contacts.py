@@ -4,11 +4,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, status
 
 from app.models import Contact
-from app.routers.dependencies import ContactServiceDep
+from app.routers.dependencies import UNAUTHORIZED, ContactServiceDep
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.contact import ContactCreate, ContactRead, ContactUpdate
 
-router = APIRouter(prefix="/contacts", tags=["contacts"])
+router = APIRouter(prefix="/contacts", tags=["contacts"], responses=UNAUTHORIZED)
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorResponse}}
 CONFLICT: dict[int | str, dict[str, Any]] = {409: {"model": ErrorResponse}}

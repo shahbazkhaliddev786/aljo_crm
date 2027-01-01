@@ -26,6 +26,7 @@ target-version = "py313"
 [tool.ruff.lint]
 select = [
     "E",     # Style
+    "W",     # Whitespace and invalid escapes
     "F",     # Unused imports and undefined names
     "I",     # Import sorting
     "UP",    # Outdated syntax
@@ -44,18 +45,48 @@ select = [
 "tests/**" = ["S101", "S105"]  # Asserts, and passwords for test accounts
 "scripts/**" = ["T201"]        # Scripts print their results
 
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pyright]
+include = ["."]
+exclude = [".venv", "**/__pycache__"]
+typeCheckingMode = "standard"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
+reportUnusedCoroutine = "error"
+reportMissingTypeStubs = "none"
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# End-to-end and smoke tests need a running server, so they only run when asked for with -m.
+# CI adds --cov-fail-under=80. It isn't here because a single layer can't reach it alone.
+addopts = "-v --strict-markers -m 'not e2e and not smoke' --cov=app --cov-report=term-missing"
+markers = [
+    "unit: logic and routes, without a database",
+    "integration: real PostgreSQL and Redis",
+    "security: access control, sign-in protection and API fuzzing",
+    "e2e: a whole user journey on a running server",
+    "smoke: read-only checks for a deployed server",
+]
 
 [dependency-groups]
 dev = [
+    "anyio>=4.17.0",
     "commitizen>=4.21.3",
     "httpx2>=2.18.4",
+    "pip-audit>=2.10.1",
     "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
+    "schemathesis>=4.36.5",
 ]
 
 [tool.alembic]

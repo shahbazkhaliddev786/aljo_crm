@@ -1,5 +1,9 @@
+import pytest
+
 from app.tasks.health import ping
 from app.worker import celery_app
+
+pytestmark = pytest.mark.unit
 
 
 def test_tasks_are_registered() -> None:

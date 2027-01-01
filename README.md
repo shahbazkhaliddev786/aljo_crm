@@ -21,7 +21,7 @@
 Aljo CRM is an open-source customer relationship management platform designed around AI from the start, rather than having it added on later. It pairs an API-first Python backend with a modern React frontend.
 
 > [!NOTE]
-> Aljo CRM is in early development. The stack and conventions are in place, and application code is on the way. The architecture below describes the intended design.
+> Aljo CRM is in early development. The foundation runs end to end, with contacts as the first feature. AI features are next on the roadmap and not built yet.
 
 ## Architecture
 
@@ -34,7 +34,9 @@ flowchart LR
     Worker --> DB
 ```
 
-- **The API** validates requests with Pydantic and accesses data through SQLAlchemy.
+- **Routers** receive the request, pass it to a service and return the response.
+- **Services** hold all business logic and know nothing about HTTP. Their errors are turned into responses in one place.
+- **The API client** is generated from the backend's OpenAPI schema, so the frontend and backend types stay in sync.
 - **Long-running work** goes to Celery workers through Redis, which keeps API responses fast.
 - **Frontend state** is split by purpose: TanStack Query for server data, Zustand for UI state.
 
@@ -48,13 +50,93 @@ flowchart LR
 | Frontend | Next.js, shadcn/ui, Tailwind CSS |
 | State management | TanStack Query (server), Zustand (UI) |
 
+## Getting started
+
+With [Docker](https://docs.docker.com/get-started/get-docker/) installed, start everything:
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:3000
+- API docs: http://localhost:8000/docs
+
+### Local development
+
+You need [uv](https://docs.astral.sh/uv/) and Node.js 22.18 or later. Start the databases:
+
+```bash
+docker compose up -d postgres redis
+```
+
+Run the API from `backend/`:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+```
+
+Run the frontend from `frontend/`:
+
+```bash
+npm install
+npm run dev
+```
+
+To run background jobs, start a worker from `backend/`:
+
+```bash
+uv run celery -A app.worker worker --loglevel=info
+```
+
+### Checks
+
+| From | Command |
+| --- | --- |
+| `backend/` | `uv run ruff check . && uv run mypy && uv run pytest` |
+| `frontend/` | `npm run lint && npm run typecheck && npm test` |
+
+Backend tests need PostgreSQL running. They use a separate `aljo_crm_test` database.
+
+After changing the API, regenerate the frontend client:
+
+```bash
+(cd backend && uv run python -m scripts.export_openapi) && (cd frontend && npm run generate:api)
+```
+
+## Project structure
+
+```text
+backend/
+├── app/
+│   ├── core/        # Settings, database session, errors
+│   ├── models/      # SQLAlchemy tables
+│   ├── schemas/     # Pydantic request and response types
+│   ├── services/    # Business logic
+│   ├── routers/     # HTTP endpoints
+│   └── tasks/       # Celery tasks
+├── migrations/      # Alembic migrations
+└── tests/
+frontend/
+└── src/
+    ├── app/         # Next.js routes
+    ├── components/  # Shared UI (shadcn/ui)
+    ├── features/    # Code grouped by feature
+    ├── lib/api/     # Generated API client
+    └── stores/      # Zustand UI state
+```
+
 ## Roadmap
 
 - [x] Define the tech stack and project conventions
-- [ ] Backend foundation: FastAPI, PostgreSQL and SQLAlchemy
-- [ ] Background processing: Celery and Redis
-- [ ] Frontend foundation: Next.js, shadcn/ui and Tailwind CSS
-- [ ] Core CRM features
+- [x] Backend foundation: FastAPI, PostgreSQL and SQLAlchemy
+- [x] Background processing: Celery and Redis
+- [x] Frontend foundation: Next.js, shadcn/ui and Tailwind CSS
+- [x] Contacts: create and list
+- [ ] Contacts: edit and delete in the UI
+- [ ] Authentication
+- [ ] More CRM features
 - [ ] AI features
 
 ## Author

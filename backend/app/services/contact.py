@@ -11,19 +11,24 @@ from app.schemas.contact import ContactCreate, ContactRead, ContactUpdate
 
 
 class ContactService:
-    def __init__(self, session: Session) -> None:
+    """Manages one user's contacts. Other users' contacts are treated as missing."""
+
+    def __init__(self, session: Session, owner_id: uuid.UUID) -> None:
         self.session = session
+        self.owner_id = owner_id
 
     def create(self, data: ContactCreate) -> Contact:
-        contact = Contact(**data.model_dump())
+        contact = Contact(owner_id=self.owner_id, **data.model_dump())
         self.session.add(contact)
         self._commit(data.email)
         return contact
 
     def list(self, *, limit: int, offset: int) -> Page[ContactRead]:
-        total = self.session.scalar(select(func.count()).select_from(Contact)) or 0
+        owned = Contact.owner_id == self.owner_id
+        total = self.session.scalar(select(func.count(Contact.id)).where(owned)) or 0
         contacts = self.session.scalars(
             select(Contact)
+            .where(owned)
             .order_by(Contact.created_at.desc(), Contact.id)
             .limit(limit)
             .offset(offset)
@@ -36,7 +41,9 @@ class ContactService:
         )
 
     def get(self, contact_id: uuid.UUID) -> Contact:
-        contact = self.session.get(Contact, contact_id)
+        contact = self.session.scalar(
+            select(Contact).where(Contact.id == contact_id, Contact.owner_id == self.owner_id)
+        )
         if contact is None:
             raise NotFoundError("Contact not found")
         return contact
@@ -58,6 +65,6 @@ class ContactService:
             self.session.commit()
         except IntegrityError as exc:
             self.session.rollback()
-            if "uq_contacts_email" in str(exc.orig):
+            if "uq_contacts_owner_id_email" in str(exc.orig):
                 raise ConflictError(f"A contact with the email {email} already exists") from exc
             raise

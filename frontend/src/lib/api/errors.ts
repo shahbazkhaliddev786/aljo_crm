@@ -1,3 +1,25 @@
+/** An error response from the API, including its HTTP status. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: unknown,
+  ) {
+    super(`The API responded with status ${status}`);
+    this.name = "ApiError";
+  }
+}
+
+/** Adds the HTTP status to errors thrown by the generated client. */
+export function toApiError(error: unknown, response: Response | undefined): unknown {
+  if (!response) return error;
+  const hasDetail = typeof error === "object" && error !== null && "detail" in error;
+  return new ApiError(response.status, hasDetail ? error.detail : undefined);
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
 const FALLBACK = "Something went wrong. Please try again.";
 
 /**

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from functools import lru_cache
 
 from pydantic import PostgresDsn, RedisDsn
@@ -14,6 +15,9 @@ class Settings(BaseSettings):
         "postgresql+psycopg://postgres:postgres@localhost:5432/aljo_crm"
     )
     redis_url: RedisDsn = RedisDsn("redis://localhost:6379/0")
+    session_lifetime: timedelta = timedelta(days=30)
+    # Only turn this off for local development over plain HTTP.
+    cookie_secure: bool = True
     # Set as a JSON list, for example CORS_ORIGINS='["https://app.example.com"]'.
     cors_origins: list[str] = ["http://localhost:3000"]
 

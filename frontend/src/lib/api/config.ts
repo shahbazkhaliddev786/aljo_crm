@@ -4,4 +4,6 @@ import type { CreateClientConfig } from "./generated/client.gen";
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,
   baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000",
+  // Sends the session cookie. JavaScript can't read it, because it is HttpOnly.
+  credentials: "include",
 });

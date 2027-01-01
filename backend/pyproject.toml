@@ -24,17 +24,25 @@ line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+select = [
+    "E",     # Style
+    "F",     # Unused imports and undefined names
+    "I",     # Import sorting
+    "UP",    # Outdated syntax
+    "B",     # Likely bugs
+    "SIM",   # Needless complexity
+    "ANN",   # Missing type hints
+    "S",     # Security
+    "ASYNC", # Blocking calls in async code
+    "FAST",  # FastAPI anti-patterns
+    "T20",   # Leftover print calls
+    "PT",    # pytest style
+    "RUF",
+]
 
-[tool.mypy]
-python_version = "3.13"
-strict = true
-packages = ["app"]
-plugins = ["pydantic.mypy"]
-
-[[tool.mypy.overrides]]
-module = ["celery.*"]
-ignore_missing_imports = true
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105"]  # Asserts, and passwords for test accounts
+"scripts/**" = ["T201"]        # Scripts print their results
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -42,8 +50,10 @@ pythonpath = ["."]
 
 [dependency-groups]
 dev = [
+    "commitizen>=4.21.3",
     "httpx2>=2.18.4",
-    "mypy>=2.5.0",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

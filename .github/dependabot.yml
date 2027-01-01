@@ -1,0 +1,16 @@
+# Updates the pinned versions of GitHub Actions and pre-commit hooks.
+# The image digests in ci.yml are not covered, so update those by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci

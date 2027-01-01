@@ -10,7 +10,7 @@ URL = "/api/v1/contacts"
 ADA = {"first_name": "Ada", "last_name": "Lovelace", "email": "ada@example.com"}
 
 
-def create(client: TestClient, **overrides: Any) -> dict[str, Any]:
+def create(client: TestClient, **overrides: object) -> dict[str, Any]:
     response = client.post(URL, json=ADA | overrides)
     assert response.status_code == 201, response.text
     return response.json()

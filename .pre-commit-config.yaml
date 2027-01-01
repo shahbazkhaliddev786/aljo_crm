@@ -1,0 +1,50 @@
+# Ruff, Pyright and Commitizen run from backend/uv.lock, so hooks, editors and CI use the same versions.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+# Generated files
+exclude: ^(frontend/src/lib/api/generated/|frontend/openapi\.json$|frontend/package-lock\.json$|backend/uv\.lock$)
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff linter
+        entry: uv run --locked --project backend ruff check --fix --force-exclude
+        language: system
+        files: ^backend/
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: Ruff formatter
+        entry: uv run --locked --project backend ruff format --force-exclude
+        language: system
+        files: ^backend/
+        types_or: [python, pyi]
+        require_serial: true
+      - id: pyright
+        name: Pyright
+        entry: uv run --locked --project backend pyright
+        language: system
+        # A change in one file can break another, so this always checks the whole backend.
+        files: ^(backend/.*\.pyi?|backend/uv\.lock|backend/pyproject\.toml|pyrightconfig\.json)$
+        pass_filenames: false
+      - id: commitizen
+        name: Commit message format
+        entry: uv run --locked --project backend cz check --commit-msg-file
+        language: system
+        stages: [commit-msg]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-yaml
+      - id: check-toml
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

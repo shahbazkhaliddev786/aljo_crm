@@ -96,10 +96,19 @@ uv run celery -A app.worker worker --loglevel=info
 
 | From | Command |
 | --- | --- |
-| `backend/` | `uv run ruff check . && uv run mypy && uv run pytest` |
+| The repo root | `uv run --project backend pre-commit run --all-files` |
+| `backend/` | `uv run pytest` |
 | `frontend/` | `npm run lint && npm run typecheck && npm test` |
 
 Backend tests need PostgreSQL and Redis running. They use a separate `aljo_crm_test` database and Redis database 15, which they clear.
+
+Backend linting, type checks and secret scanning also run on every commit. Turn this on once after cloning, from the repo root:
+
+```bash
+uv run --project backend pre-commit install
+```
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add contact search` or `fix: reject empty names`.
 
 After changing the API, regenerate the frontend client:
 

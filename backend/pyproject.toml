@@ -31,6 +31,7 @@ select = [
     "UP",    # Outdated syntax
     "B",     # Likely bugs
     "SIM",   # Needless complexity
+    "ANN",   # Missing type hints
     "S",     # Security
     "ASYNC", # Blocking calls in async code
     "FAST",  # FastAPI anti-patterns

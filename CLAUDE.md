@@ -25,6 +25,7 @@ One repo: `backend/` (FastAPI) and `frontend/` (Next.js). Setup and check comman
 - **Schemas** are the Pydantic request and response types. Keep them separate from models.
 - **Tasks** are thin, like routers: open a session, call a service, return.
 - Every model change needs an Alembic migration.
+- Tests are grouped by layer in `tests/`, each with a marker. New endpoints need a session unless they are listed in `PUBLIC` in `tests/security/test_authz_idor.py`.
 - Linting is Ruff and Pyright (standard mode). Fix the cause instead of adding an ignore comment.
 
 ## Frontend conventions

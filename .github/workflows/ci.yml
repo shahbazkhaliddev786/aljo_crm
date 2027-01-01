@@ -12,27 +12,38 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Lint and type check
+  lint-and-typecheck:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv sync --locked --project backend
-      - run: uv run --project backend pre-commit run --all-files --show-diff-on-failure
-
-  secrets:
-    name: Secrets
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked --project backend
+      # Ruff, Pyright and the file checks, exactly as they run on commit.
+      - run: uv run --project backend pre-commit run --all-files --show-diff-on-failure
+      - name: Check Python packages for known vulnerabilities
+        if: always()
+        run: |
+          uv export --quiet --locked --project backend --all-groups --output-file requirements.txt
+          uv run --project backend pip-audit --disable-pip --requirement requirements.txt
       # The pre-commit hook only sees staged changes, so this scans the whole history.
-      - run: |
+      - name: Scan for secrets
+        if: always()
+        run: |
           docker run --rm -v "$PWD:/repo" \
             zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git /repo --redact --verbose
+      - name: Lint Dockerfiles
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            hadolint/hadolint:v2.20.0-alpine@sha256:dd1bdb0186e7a2afea2a32f3fbb06b7ae401bd498e7f115fd5c820ab0e6bb519 \
+            hadolint backend/Dockerfile frontend/Dockerfile
 
   commits:
     name: Commit messages
@@ -43,24 +54,76 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv run --locked --project backend cz check --rev-range "$BASE..$HEAD"
+      - run: uv run --locked --project backend cz --config backend/pyproject.toml check --rev-range "$BASE..$HEAD"
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
 
-  dependencies:
-    name: Dependencies and Dockerfiles
+  test-suite:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: aljo_crm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-retries 30
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Check Python packages for known vulnerabilities
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      # The tests create their own database and run the migrations on it.
+      - run: uv run pytest --cov-fail-under=80
+      - name: Check that openapi.json is up to date
         run: |
-          uv export --quiet --locked --project backend --all-groups --output-file requirements.txt
-          uvx pip-audit@2.10.1 --disable-pip --requirement requirements.txt
-      - name: Lint Dockerfiles
+          uv run python -m scripts.export_openapi
+          git diff --exit-code -- ../frontend/openapi.json
+
+  dast-security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked --project backend
+      - name: Start the API
+        run: |
+          docker compose up --build --detach api
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors \
+            http://localhost:8000/health/ready
+      - name: Run smoke and end-to-end tests
+        working-directory: backend
+        run: uv run pytest --no-cov -m "smoke or e2e"
+      - name: Run the OWASP ZAP scan
+        run: .github/scripts/zap-scan.sh http://localhost:8000 zap-reports
+      - name: Upload the ZAP report
         if: always()
-        run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo \
-            hadolint/hadolint:v2.20.0-alpine@sha256:dd1bdb0186e7a2afea2a32f3fbb06b7ae401bd498e7f115fd5c820ab0e6bb519 \
-            hadolint backend/Dockerfile frontend/Dockerfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-report
+          path: zap-reports/
+          if-no-files-found: ignore
+      - name: Show the API logs
+        if: failure()
+        run: docker compose logs api migrate

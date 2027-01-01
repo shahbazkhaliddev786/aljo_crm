@@ -1,5 +1,5 @@
 # Updates the pinned versions of GitHub Actions and pre-commit hooks.
-# The image digests in ci.yml are not covered, so update those by hand.
+# The image digests in ci.yml and zap-scan.sh are not covered, so update those by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions

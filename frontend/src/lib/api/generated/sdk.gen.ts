@@ -24,6 +24,11 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Create an account and sign in.
  */
 export const register = <ThrowOnError extends boolean = true>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'aljo_session',
+            type: 'apiKey'
+        }],
     url: '/api/v1/auth/register',
     ...options,
     headers: {
@@ -36,6 +41,11 @@ export const register = <ThrowOnError extends boolean = true>(options: Options<R
  * Login
  */
 export const login = <ThrowOnError extends boolean = true>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'aljo_session',
+            type: 'apiKey'
+        }],
     url: '/api/v1/auth/login',
     ...options,
     headers: {

@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -5,9 +6,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import create_rate_limiter, get_rate_limiter
 from app.core.security import hash_token
+from app.main import app
 from app.models import User, UserSession
 from app.routers.dependencies import SESSION_COOKIE
+from app.services.auth import LOGIN_WINDOW, LOGINS_PER_ACCOUNT
 from tests.conftest import PASSWORD, register
 
 URL = "/api/v1/auth"
@@ -48,11 +52,79 @@ def test_register_rejects_a_taken_email(user_client: TestClient) -> None:
     assert response.status_code == 409
 
 
-def test_register_rejects_a_short_password(client: TestClient) -> None:
+@pytest.mark.parametrize("password", ["short", "a" * 129, "valid length \ud800"])
+def test_validation_errors_do_not_repeat_the_password(client: TestClient, password: str) -> None:
+    # Encoded by hand, because the test client can't send malformed Unicode.
+    body = json.dumps(CREDENTIALS | {"name": "Ada", "password": password})
     response = client.post(
-        f"{URL}/register", json=CREDENTIALS | {"name": "Ada", "password": "short"}
+        f"{URL}/register", content=body, headers={"content-type": "application/json"}
     )
+
     assert response.status_code == 422
+    (error,) = response.json()["detail"]
+    assert error["loc"] == ["body", "password"]
+    assert "input" not in error
+
+
+def test_register_rejects_a_nul_character(client: TestClient) -> None:
+    response = client.post(f"{URL}/register", json=CREDENTIALS | {"name": "a\0b"})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("action", ["login", "register"])
+def test_signing_in_again_ends_the_replaced_session(user_client: TestClient, action: str) -> None:
+    replaced = user_client.cookies[SESSION_COOKIE]
+    body = CREDENTIALS if action == "login" else {**CREDENTIALS, "name": "B", "email": "b@b.co"}
+    assert user_client.post(f"{URL}/{action}", json=body).is_success
+    assert user_client.get(f"{URL}/me").status_code == 200
+
+    user_client.cookies.clear()
+    user_client.cookies.set(SESSION_COOKIE, replaced)
+    assert user_client.get(f"{URL}/me").status_code == 401
+
+
+def test_failed_login_keeps_the_current_session(user_client: TestClient) -> None:
+    user_client.post(f"{URL}/login", json=CREDENTIALS | {"password": "wrong"})
+    assert user_client.get(f"{URL}/me").status_code == 200
+
+
+@pytest.mark.parametrize("email", [CREDENTIALS["email"], "nobody@example.com"])
+def test_login_attempts_are_limited_per_account(user_client: TestClient, email: str) -> None:
+    wrong = {"email": email, "password": "wrong"}
+    for _ in range(LOGINS_PER_ACCOUNT):
+        assert user_client.post(f"{URL}/login", json=wrong).status_code == 401
+
+    # Even the right password has to wait, or guessing could carry on.
+    response = user_client.post(f"{URL}/login", json=wrong | {"password": PASSWORD})
+    assert response.status_code == 429
+    assert 0 < int(response.headers["retry-after"]) <= LOGIN_WINDOW.total_seconds()
+
+
+def test_successful_login_resets_the_account_limit(user_client: TestClient) -> None:
+    for _ in range(2):
+        for _ in range(LOGINS_PER_ACCOUNT - 1):
+            user_client.post(f"{URL}/login", json=CREDENTIALS | {"password": "wrong"})
+        assert user_client.post(f"{URL}/login", json=CREDENTIALS).status_code == 200
+
+
+def test_attempts_are_limited_per_ip(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.auth.LOGINS_PER_IP", 2)
+    monkeypatch.setattr("app.services.auth.REGISTRATIONS_PER_IP", 2)
+    for action, allowed in [("login", 401), ("register", 201)]:
+        codes = [
+            client.post(
+                f"{URL}/{action}",
+                json={"name": "A", "email": f"{action}{n}@example.com", "password": PASSWORD},
+            ).status_code
+            for n in range(3)
+        ]
+        assert codes == [allowed, allowed, 429]
+
+
+def test_sign_in_works_while_redis_is_down(user_client: TestClient) -> None:
+    unreachable = create_rate_limiter("redis://localhost:1")
+    app.dependency_overrides[get_rate_limiter] = lambda: unreachable
+    assert user_client.post(f"{URL}/login", json=CREDENTIALS).status_code == 200
 
 
 def test_login(user_client: TestClient) -> None:
@@ -78,6 +150,7 @@ def test_failed_logins_look_the_same(user_client: TestClient, change: dict[str, 
 
 def test_logout_revokes_only_this_session(user_client: TestClient) -> None:
     first = user_client.cookies[SESSION_COOKIE]
+    user_client.cookies.clear()  # Sign in again as if from another device.
     user_client.post(f"{URL}/login", json=CREDENTIALS)
     second = user_client.cookies[SESSION_COOKIE]
 

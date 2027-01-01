@@ -37,7 +37,16 @@ def test_duplicate_email_is_a_conflict(user_client: TestClient) -> None:
     assert user_client.get(URL).json()["total"] == 1
 
 
-@pytest.mark.parametrize("change", [{"email": "nope"}, {"first_name": "  "}])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"email": "nope"},
+        {"first_name": "  "},
+        {"first_name": "a\0b"},
+        {"phone": "1\0"},
+        {"company": "\0"},
+    ],
+)
 def test_create_rejects_invalid_data(user_client: TestClient, change: dict[str, str]) -> None:
     assert user_client.post(URL, json=ADA | change).status_code == 422
 
@@ -110,6 +119,7 @@ def test_users_cannot_reach_each_others_contacts(user_client: TestClient) -> Non
     contact = create(user_client)
     url = f"{URL}/{contact['id']}"
     owner_cookies = dict(user_client.cookies)
+    user_client.cookies.clear()
 
     register(user_client, "intruder@example.com")
     assert user_client.get(URL).json()["total"] == 0

@@ -260,6 +260,10 @@ export type RegisterErrors = {
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
 };
 
 export type RegisterError = RegisterErrors[keyof RegisterErrors];
@@ -289,6 +293,10 @@ export type LoginErrors = {
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
 };
 
 export type LoginError = LoginErrors[keyof LoginErrors];

@@ -2,12 +2,13 @@
 
 from typing import Annotated, Any
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_session
+from app.core.rate_limit import RateLimiter, get_rate_limiter
 from app.models import User
 from app.schemas.common import ErrorResponse
 from app.services.auth import AuthService
@@ -24,8 +25,18 @@ SessionDep = Annotated[Session, Depends(get_session)]
 SessionTokenDep = Annotated[str | None, Depends(session_cookie)]
 
 
-def get_auth_service(session: SessionDep) -> AuthService:
-    return AuthService(session, get_settings().session_lifetime)
+def get_client_ip(request: Request) -> str:
+    """Behind a proxy, set FORWARDED_ALLOW_IPS so that Uvicorn reports the real address."""
+    return request.client.host if request.client else "unknown"
+
+
+ClientIPDep = Annotated[str, Depends(get_client_ip)]
+
+
+def get_auth_service(
+    session: SessionDep, rate_limiter: Annotated[RateLimiter, Depends(get_rate_limiter)]
+) -> AuthService:
+    return AuthService(session, rate_limiter, get_settings().session_lifetime)
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

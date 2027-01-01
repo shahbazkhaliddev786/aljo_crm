@@ -99,13 +99,20 @@ uv run celery -A app.worker worker --loglevel=info
 | `backend/` | `uv run ruff check . && uv run mypy && uv run pytest` |
 | `frontend/` | `npm run lint && npm run typecheck && npm test` |
 
-Backend tests need PostgreSQL running. They use a separate `aljo_crm_test` database.
+Backend tests need PostgreSQL and Redis running. They use a separate `aljo_crm_test` database and Redis database 15, which they clear.
 
 After changing the API, regenerate the frontend client:
 
 ```bash
 (cd backend && uv run python -m scripts.export_openapi) && (cd frontend && npm run generate:api)
 ```
+
+## Deployment
+
+- **Use the same parent domain** for the app and the API, such as `app.example.com` and `api.example.com`. Browsers don't send the session cookie between unrelated domains, so sign-in fails if, for example, the app is on `vercel.app` and the API is somewhere else.
+- **Serve both over HTTPS** and leave `COOKIE_SECURE` unset.
+- **Set `CORS_ORIGINS`** to the app's address, and build the frontend with `NEXT_PUBLIC_API_URL` set to the API's address.
+- **Behind a proxy or load balancer,** set `FORWARDED_ALLOW_IPS` to its address. Otherwise all visitors appear to share one IP address, and so one rate limit.
 
 ## Project structure
 
@@ -137,8 +144,8 @@ frontend/
 - [x] Frontend foundation: Next.js, shadcn/ui and Tailwind CSS
 - [x] Contacts: create and list
 - [ ] Contacts: edit and delete in the UI
-- [x] Accounts: register, sign in and sign out
-- [ ] Accounts: login rate limiting, password reset and email verification
+- [x] Accounts: register, sign in and sign out, with rate limiting
+- [ ] Accounts: password reset and email verification
 - [ ] More CRM features
 - [ ] AI features
 

@@ -5,11 +5,13 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_session
+from app.core.rate_limit import RateLimiter, get_rate_limiter
 from app.main import app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -59,8 +61,18 @@ def session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(session: Session) -> Iterator[TestClient]:
+def rate_limiter() -> Iterator[RateLimiter]:
+    """Count attempts in Redis database 15, so tests never touch development data."""
+    with Redis.from_url(str(get_settings().redis_url), db=15) as redis:
+        redis.flushdb()
+        yield RateLimiter(redis)
+        redis.flushdb()
+
+
+@pytest.fixture
+def client(session: Session, rate_limiter: RateLimiter) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_rate_limiter] = lambda: rate_limiter
     # HTTPS, because the session cookie is only sent over secure connections.
     with TestClient(app, base_url="https://testserver") as client:
         yield client

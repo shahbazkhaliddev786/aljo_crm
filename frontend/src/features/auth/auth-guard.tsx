@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { useReloadOnSessionChange } from "@/features/auth/session";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getCurrentUserOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 
@@ -16,6 +17,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data: user, error, refetch } = useQuery(getCurrentUserOptions());
   const isSignedOut = isUnauthorized(error);
+  useReloadOnSessionChange();
 
   useEffect(() => {
     if (isSignedOut) router.replace("/login");

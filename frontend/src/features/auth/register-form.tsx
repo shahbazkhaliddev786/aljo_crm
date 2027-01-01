@@ -4,18 +4,20 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { AuthField, AuthForm } from "@/features/auth/auth-form";
-import { useSignIn } from "@/features/auth/use-sign-in";
+import { changeSession } from "@/features/auth/session";
 import { registerMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 
 export function RegisterForm() {
-  const signIn = useSignIn();
-  const register = useMutation({ ...registerMutation(), onSuccess: signIn });
+  const register = useMutation({
+    ...registerMutation(),
+    onSuccess: () => changeSession("/contacts"),
+  });
 
   return (
     <AuthForm
       title="Create your account"
       submitLabel="Create account"
-      isPending={register.isPending}
+      isPending={register.isPending || register.isSuccess}
       error={register.error}
       onSubmit={(form) =>
         register.mutate({

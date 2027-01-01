@@ -4,18 +4,20 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { AuthField, AuthForm } from "@/features/auth/auth-form";
-import { useSignIn } from "@/features/auth/use-sign-in";
+import { changeSession } from "@/features/auth/session";
 import { loginMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 
 export function LoginForm() {
-  const signIn = useSignIn();
-  const login = useMutation({ ...loginMutation(), onSuccess: signIn });
+  const login = useMutation({
+    ...loginMutation(),
+    onSuccess: () => changeSession("/contacts"),
+  });
 
   return (
     <AuthForm
       title="Sign in"
       submitLabel="Sign in"
-      isPending={login.isPending}
+      isPending={login.isPending || login.isSuccess}
       error={login.error}
       onSubmit={(form) =>
         login.mutate({

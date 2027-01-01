@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { changeSession } from "@/features/auth/session";
 import {
   getCurrentUserOptions,
   logoutMutation,
@@ -12,9 +13,7 @@ export function UserMenu() {
   const { data: user } = useQuery(getCurrentUserOptions());
   const logout = useMutation({
     ...logoutMutation(),
-    // A full page load clears everything held in memory for this user.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    onSuccess: () => window.location.assign("/login"),
+    onSuccess: () => changeSession("/login"),
   });
 
   return (

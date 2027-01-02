@@ -4,6 +4,7 @@ from fastapi.routing import APIRoute
 
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
+from app.core.headers import SecurityHeadersMiddleware
 from app.routers import auth, contacts, health
 
 
@@ -22,6 +23,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Added last, so it also covers the responses that the CORS middleware sends itself.
+    app.add_middleware(SecurityHeadersMiddleware)
     register_exception_handlers(app)
 
     api = APIRouter(prefix="/api/v1")

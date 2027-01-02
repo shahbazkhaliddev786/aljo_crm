@@ -23,5 +23,5 @@ async def test_every_response_has_security_headers(
 
     assert response.status_code == status_code
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.headers["cross-origin-resource-policy"] == "same-site"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"

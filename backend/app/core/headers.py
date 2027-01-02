@@ -4,8 +4,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 SECURITY_HEADERS = {
     # Stop browsers from guessing a different content type and running a response as a script.
     "X-Content-Type-Options": "nosniff",
-    # Stop unrelated sites from embedding responses. The app shares a parent domain with the API.
-    "Cross-Origin-Resource-Policy": "same-site",
+    # Stop other sites from embedding responses. The app isn't affected, because it uses CORS.
+    "Cross-Origin-Resource-Policy": "same-origin",
 }
 
 

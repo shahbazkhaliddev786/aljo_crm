@@ -16,6 +16,8 @@ from app.services.contact import ContactService
 from app.services.health import HealthService
 
 SESSION_COOKIE = "aljo_session"
+# FastAPI sends this when a request body can't be decoded.
+BAD_REQUEST: dict[int | str, dict[str, Any]] = {400: {"model": ErrorResponse}}
 UNAUTHORIZED: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}}
 
 # auto_error is off because AuthService decides what to do about a missing token.
@@ -23,6 +25,17 @@ session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 
 SessionDep = Annotated[Session, Depends(get_session)]
 SessionTokenDep = Annotated[str | None, Depends(session_cookie)]
+
+
+def get_optional_session_token(request: Request) -> str | None:
+    """Read the session cookie on endpoints that also work signed out.
+
+    Unlike SessionTokenDep, this doesn't mark the endpoint as needing a session in the API docs.
+    """
+    return request.cookies.get(SESSION_COOKIE)
+
+
+OptionalSessionTokenDep = Annotated[str | None, Depends(get_optional_session_token)]
 
 
 def get_client_ip(request: Request) -> str:

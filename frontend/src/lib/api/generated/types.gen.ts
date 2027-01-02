@@ -77,15 +77,15 @@ export type ContactUpdate = {
     /**
      * First Name
      */
-    first_name?: string | null;
+    first_name?: string;
     /**
      * Last Name
      */
-    last_name?: string | null;
+    last_name?: string;
     /**
      * Email
      */
-    email?: string | null;
+    email?: string;
     /**
      * Phone
      */
@@ -253,6 +253,10 @@ export type RegisterData = {
 
 export type RegisterErrors = {
     /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
      * Conflict
      */
     409: ErrorResponse;
@@ -285,6 +289,10 @@ export type LoginData = {
 };
 
 export type LoginErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
     /**
      * Unauthorized
      */
@@ -397,6 +405,10 @@ export type CreateContactData = {
 };
 
 export type CreateContactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
     /**
      * Unauthorized
      */
@@ -511,6 +523,10 @@ export type UpdateContactData = {
 };
 
 export type UpdateContactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
     /**
      * Unauthorized
      */

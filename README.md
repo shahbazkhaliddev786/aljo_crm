@@ -102,6 +102,30 @@ uv run celery -A app.worker worker --loglevel=info
 
 Backend tests need PostgreSQL and Redis running. They use a separate `aljo_crm_test` database and Redis database 15, which they clear.
 
+### Backend test layers
+
+Run one layer from `backend/` with its marker. `uv run pytest` runs the first three.
+
+| Layer | Command | What it covers |
+| --- | --- | --- |
+| Unit | `uv run pytest --no-cov -m unit` | Logic, validation and routes, without a database |
+| Integration | `uv run pytest --no-cov -m integration` | Services, constraints and migrations on real PostgreSQL and Redis |
+| Security | `uv run pytest --no-cov -m security` | Access control, sign-in protection, and generated requests to every endpoint |
+| Smoke | `uv run pytest --no-cov -m smoke` | Read-only checks for a running server, safe in production |
+| End-to-end | `uv run pytest --no-cov -m e2e` | A whole user journey on a running server |
+
+Smoke and end-to-end tests call `http://localhost:8000`. Set `TARGET_URL` to test another server. End-to-end tests create accounts, so don't run them against production.
+
+With the API running, attack it with [OWASP ZAP](https://www.zaproxy.org) from the repo root. This writes a report to `zap-reports/`:
+
+```bash
+.github/scripts/zap-scan.sh
+```
+
+CI runs every layer and the ZAP scan on each pull request, and requires 80% test coverage.
+
+### Commit hooks
+
 Backend linting, type checks and secret scanning also run on every commit. Turn this on once after cloning, from the repo root:
 
 ```bash

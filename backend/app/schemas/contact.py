@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.schemas.common import Email, Name, NoNul
 
@@ -20,12 +20,18 @@ class ContactCreate(BaseModel):
     company: Company | None = None
 
 
+def _hide_null(schema: dict[str, Any]) -> None:
+    """Describe an optional field by its type alone, without null."""
+    schema.update(schema.pop("anyOf")[0])
+
+
 class ContactUpdate(BaseModel):
     """A partial update. Fields left out of the request stay unchanged."""
 
-    first_name: Name | None = None
-    last_name: Name | None = None
-    email: Email | None = None
+    # None means "left out" here. Sending null is rejected, so the API schema doesn't offer it.
+    first_name: Name | None = Field(default=None, json_schema_extra=_hide_null)
+    last_name: Name | None = Field(default=None, json_schema_extra=_hide_null)
+    email: Email | None = Field(default=None, json_schema_extra=_hide_null)
     phone: Phone | None = None
     company: Company | None = None
 

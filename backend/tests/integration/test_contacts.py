@@ -4,10 +4,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.conftest import register
-
 URL = "/api/v1/contacts"
 ADA = {"first_name": "Ada", "last_name": "Lovelace", "email": "ada@example.com"}
+
+pytestmark = pytest.mark.integration
 
 
 def create(client: TestClient, **overrides: object) -> dict[str, Any]:
@@ -102,32 +102,14 @@ def test_missing_contact_is_not_found(user_client: TestClient, method: str) -> N
     assert response.json() == {"detail": "Contact not found"}
 
 
-def test_contacts_require_a_session(client: TestClient) -> None:
-    contact = f"{URL}/{uuid.uuid4()}"
-    for method, url in [
-        ("GET", URL),
-        ("POST", URL),
-        ("GET", contact),
-        ("PATCH", contact),
-        ("DELETE", contact),
-    ]:
-        response = client.request(method, url, json=ADA if method in ("POST", "PATCH") else None)
-        assert response.status_code == 401, f"{method} {url}"
+@pytest.mark.parametrize("offset", [2**31, 2**63, 10**30])
+def test_list_rejects_an_offset_the_database_cannot_use(
+    user_client: TestClient, offset: int
+) -> None:
+    assert user_client.get(URL, params={"offset": offset}).status_code == 422
 
 
-def test_users_cannot_reach_each_others_contacts(user_client: TestClient) -> None:
-    contact = create(user_client)
-    url = f"{URL}/{contact['id']}"
-    owner_cookies = dict(user_client.cookies)
-    user_client.cookies.clear()
-
-    register(user_client, "intruder@example.com")
-    assert user_client.get(URL).json()["total"] == 0
-    assert user_client.get(url).status_code == 404
-    assert user_client.patch(url, json={"first_name": "Eve"}).status_code == 404
-    assert user_client.delete(url).status_code == 404
-    create(user_client)  # The same email is fine for a different owner.
-
-    user_client.cookies.clear()
-    user_client.cookies.update(owner_cookies)
-    assert user_client.get(url).json() == contact
+def test_list_past_the_end_is_empty(user_client: TestClient) -> None:
+    create(user_client)
+    page = user_client.get(URL, params={"offset": 2**31 - 1}).json()
+    assert (page["items"], page["total"]) == ([], 1)
